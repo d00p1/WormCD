@@ -36,6 +36,8 @@ multi-cluster targets are next (M2).
 To try it now, run `wormcd diff` and `wormcd sync` against a local Swarm with
 the deploy repo in [examples/deploy-repo](examples/deploy-repo/) — its README
 has the full run recipe (Swarm init, external secret, placement constraint).
+See the [staging runbook](docs/runbook/staging.md) for the M1 rollout and
+rollback rehearsal.
 For a read-only plan against hand-labelled objects, see
 [cmd/wormcd/testdata/stand/README.md](cmd/wormcd/testdata/stand/README.md).
 
@@ -119,11 +121,12 @@ Unit tests are hermetic. Docker integration tests are opt-in:
 WORMCD_INTEGRATION=1 go test ./internal/cluster -run TestIntegrationPing -v
 WORMCD_INTEGRATION=1 go test ./internal/runtime/swarm -run TestIntegrationInspect -v
 WORMCD_INTEGRATION=1 go test ./cmd/wormcd -run TestIntegrationDiff -v
+WORMCD_INTEGRATION=1 go test ./cmd/wormcd -run TestIntegrationSync -v
 ```
 
 `TestIntegrationInspect` is read-only. `TestIntegrationInspectStack` and
-`TestIntegrationDiff` create a disposable labelled stack, run the operation and
-remove it again; both skip unless the daemon is a Swarm manager. The diff stand
+the CLI integration tests create disposable labelled stacks and remove them
+afterward; they skip unless the daemon is a Swarm manager. The diff stand
 is also available for manual runs — see
 [cmd/wormcd/testdata/stand/README.md](cmd/wormcd/testdata/stand/README.md).
 
