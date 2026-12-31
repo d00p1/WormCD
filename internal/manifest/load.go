@@ -85,12 +85,14 @@ func LoadWithCluster(ctx context.Context, opts Options) (*desired.Desired, strin
 		}
 	}
 
+	explicitRestart := map[string]bool{}
 	projectOptions, err := cli.NewProjectOptions(
 		configs,
 		cli.WithWorkingDirectory(baseDir),
 		cli.WithName(namespace),
 		cli.WithEnvFiles(),
 		cli.WithDotEnv,
+		cli.WithLoadOptions(trackExplicitRestart(explicitRestart)),
 	)
 	if err != nil {
 		return nil, "", fmt.Errorf("%s: %w: %w", abs, ErrInvalidManifest, err)
@@ -104,7 +106,7 @@ func LoadWithCluster(ctx context.Context, opts Options) (*desired.Desired, strin
 		return nil, "", fmt.Errorf("%s: %w: %w", abs, ErrInvalidManifest, err)
 	}
 
-	state, err := normalize(project, app.Metadata.Name, selected, namespace, baseDir)
+	state, err := normalize(project, app.Metadata.Name, selected, namespace, baseDir, explicitRestart)
 	if err != nil {
 		if len(project.ComposeFiles) > 0 {
 			return nil, "", fmt.Errorf("%s: %w: %w", strings.Join(project.ComposeFiles, ", "), ErrInvalidManifest, err)
