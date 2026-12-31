@@ -28,23 +28,26 @@ type normalizer struct {
 	secretNames  map[string]string
 	volumeNames  map[string]string
 
+	explicitRestart map[string]bool
+
 	out *desired.Desired
 }
 
-func normalize(project *types.Project, app string, target Target, namespace, baseDir string) (*desired.Desired, error) {
+func normalize(project *types.Project, app string, target Target, namespace, baseDir string, explicitRestart map[string]bool) (*desired.Desired, error) {
 	if err := checkProject(project); err != nil {
 		return nil, err
 	}
 
 	n := &normalizer{
-		app:          app,
-		target:       target.Name,
-		namespace:    namespace,
-		baseDir:      baseDir,
-		networkNames: map[string]string{},
-		configNames:  map[string]string{},
-		secretNames:  map[string]string{},
-		volumeNames:  map[string]string{},
+		app:             app,
+		target:          target.Name,
+		namespace:       namespace,
+		baseDir:         baseDir,
+		networkNames:    map[string]string{},
+		configNames:     map[string]string{},
+		secretNames:     map[string]string{},
+		volumeNames:     map[string]string{},
+		explicitRestart: explicitRestart,
 		out: &desired.Desired{
 			Application: app,
 			Target:      target.Name,
@@ -271,7 +274,7 @@ func (n *normalizer) services(project *types.Project) error {
 }
 
 func (n *normalizer) service(key string, s types.ServiceConfig) (desired.Service, error) {
-	if fields := unsupportedServiceFields(s); len(fields) > 0 {
+	if fields := unsupportedServiceFields(s, n.explicitRestart[key]); len(fields) > 0 {
 		return desired.Service{}, fmt.Errorf("services.%s: unsupported fields: %s", key, strings.Join(fields, ", "))
 	}
 	if s.Image == "" {

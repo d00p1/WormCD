@@ -250,6 +250,26 @@ func TestLoadRejectsUnsupportedField(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsExplicitRestart(t *testing.T) {
+	path := writeApp(t, "", map[string]string{
+		"compose.yaml": `services:
+  web:
+    image: ghcr.io/d00p1/web:v1
+    restart: always
+    deploy:
+      restart_policy:
+        condition: on-failure
+`,
+	})
+	_, err := Load(context.Background(), Options{File: path})
+	if err == nil || !strings.Contains(err.Error(), "unsupported fields: restart") {
+		t.Fatalf("error = %v, want a restart rejection", err)
+	}
+	if !strings.Contains(err.Error(), "services.web") {
+		t.Fatalf("error = %v, want the YAML path services.web", err)
+	}
+}
+
 func TestLoadRejectsUntaggedImage(t *testing.T) {
 	path := writeApp(t, "", map[string]string{
 		"compose.yaml": `services:

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/compose-spec/compose-go/v2/loader"
+	"github.com/compose-spec/compose-go/v2/tree"
 	"github.com/compose-spec/compose-go/v2/types"
 )
 
@@ -27,10 +29,33 @@ func checkProject(project *types.Project) error {
 	return nil
 }
 
+// trackExplicitRestart records services whose Compose file sets the top-level
+// `restart` field. compose-go carries deploy.restart_policy into the canonical
+// ServiceConfig.Restart field during normalization, so the bound model alone
+// cannot tell an explicit `restart` from the derived value.
+func trackExplicitRestart(services map[string]bool) func(*loader.Options) {
+	return loader.WithUnsupportedAttributesCheck(
+		[]loader.UnsupportedAttributePattern{{
+			Path: tree.NewPath("services", tree.PathMatchAll, "restart"),
+			Detect: func(value any) bool {
+				restart, ok := value.(string)
+				return ok && restart != ""
+			},
+		}},
+		func(findings []loader.UnsupportedAttribute) {
+			for _, finding := range findings {
+				path := finding.Path.String()
+				name := strings.TrimSuffix(strings.TrimPrefix(path, "services."), ".restart")
+				services[name] = true
+			}
+		},
+	)
+}
+
 // unsupportedServiceFields lists Compose fields WormCD does not map onto the
 // normalized model yet. Silently ignoring them would make a plan claim things
 // that will never be applied, so they are rejected explicitly.
-func unsupportedServiceFields(s types.ServiceConfig) []string {
+func unsupportedServiceFields(s types.ServiceConfig, explicitRestart bool) []string {
 	var out []string
 	add := func(name string, set bool) {
 		if set {
@@ -100,7 +125,7 @@ func unsupportedServiceFields(s types.ServiceConfig) []string {
 	add("provider", s.Provider != nil)
 	add("pull_policy", s.PullPolicy != "")
 	add("pull_refresh_after", s.PullRefreshAfter != "")
-	add("restart", s.Restart != "")
+	add("restart", explicitRestart)
 	add("runtime", s.Runtime != "")
 	add("security_opt", len(s.SecurityOpt) > 0)
 	add("shm_size", s.ShmSize != 0)
